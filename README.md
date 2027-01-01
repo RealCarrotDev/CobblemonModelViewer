@@ -56,8 +56,10 @@ The buttons pick a matching animation by name:
 
 No game files, mods or models are included in this repository.
 
-## Requests and license
+## Requests, changes and license
 
-Want something added or changed, or found a bug? [Open a request](https://github.com/RealCarrotDev/CobblemonModelViewer/issues/new).
+- **Found a bug or have an idea?** [Open a request](https://github.com/RealCarrotDev/CobblemonModelViewer/issues/new).
+- **Changed something yourself?** You can change the viewer for your own use. If you want your change in the main version, make a pull request.
+- **Please don't redistribute it.** Uploading or giving out copies, changed or not, needs written consent from RealCarrotDev.
 
-You can use the viewer for free, but please don't change it or upload it anywhere else. See [LICENSE](LICENSE).
+See [LICENSE](LICENSE) for the details.

@@ -3,16 +3,24 @@ Copyright (c) 2027 RealCarrotDev. All rights reserved.
 
 You may:
 - download and use the viewer for free
-- keep copies for yourself
+- change it for your own use
 - make and share pictures and videos with it
 - share the link to https://github.com/RealCarrotDev/CobblemonModelViewer
 
-You may not, without written permission from RealCarrotDev:
-- change the viewer or make your own version of it
-- upload it somewhere else or give out copies of it, changed or unchanged
+You may not, without written consent from RealCarrotDev:
+- redistribute it: upload it somewhere else or give out copies of it, whether
+  changed or unchanged, in whole or in part
 - sell it, or say that you made it
 
-Want something added or fixed? Open a request here:
+Want your change in the main version? Make a pull request:
+https://github.com/RealCarrotDev/CobblemonModelViewer/pulls
+You may keep a fork on GitHub to prepare and send pull requests. Don't publish
+releases or downloads from it. RealCarrotDev decides what gets added. By sending
+a pull request, you confirm that the change is yours to give, and you allow
+RealCarrotDev to use, change and share it as part of the viewer, for free and
+for good.
+
+Have an idea or found a bug? Open a request:
 https://github.com/RealCarrotDev/CobblemonModelViewer/issues
 
 Models, textures, animations, particles and sounds that you open in the
