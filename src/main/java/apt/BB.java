@@ -7,7 +7,7 @@ import java.util.stream.Stream;
 
 /** Turns a Blockbench .bbmodel into Cobblemon files. Signs: Blockbench mirrors x compared with the game files. */
 class BB {
-  record Anim(String name, String id, boolean loop, double length, int particles) {}
+  record Anim(String name, String id, boolean loop, double length, int particles, int sounds) {}
   /** A texture as the game gets it. An animated one is a list of pictures (res), played in this order. */
   record Tex(String name, List<String> res, double fps, int w, int h, boolean blend, boolean glow) {
     boolean moves() { return res.size() > 1; }
@@ -106,8 +106,8 @@ class BB {
     if (j.has("animations")) for (JsonElement ae : j.getAsJsonArray("animations")) {
       JsonObject a = ae.getAsJsonObject(), ja = new JsonObject(), jb = new JsonObject(); String full = str(a, "name", "animation"), id = "a" + anims.size();
       boolean loop = str(a, "loop", "once").equals("loop"); double len = a.has("length") ? a.get("length").getAsDouble() : 0;
-      int fx = 0; if (a.has("animators")) for (var en : a.getAsJsonObject("animators").entrySet()) {
-        JsonObject an = en.getValue().getAsJsonObject(); if (en.getKey().equals("effects") || str(an, "type", "").equals("effect")) { fx = particles(an, ja, full); continue; } String bn = boneName.get(en.getKey()); if (bn == null || !an.has("keyframes")) continue;
+      int fx = 0, snd = 0; if (a.has("animators")) for (var en : a.getAsJsonObject("animators").entrySet()) {
+        JsonObject an = en.getValue().getAsJsonObject(); if (en.getKey().equals("effects") || str(an, "type", "").equals("effect")) { fx += particles(an, ja, full); snd += sounds(an, ja); continue; } String bn = boneName.get(en.getKey()); if (bn == null || !an.has("keyframes")) continue;
         Map<String, TreeMap<Double, JsonObject>> ch = new LinkedHashMap<>();
         for (JsonElement k : an.getAsJsonArray("keyframes")) { JsonObject ko = k.getAsJsonObject(); String c = str(ko, "channel", ""); if (c.equals("rotation") || c.equals("position") || c.equals("scale")) { ch.computeIfAbsent(c, z -> new TreeMap<>()).put(ko.get("time").getAsDouble(), ko); len = Math.max(len, ko.get("time").getAsDouble()); } }
         if (ch.isEmpty()) continue; if (tops.contains(bn)) rootKeys.add(bn);
@@ -127,7 +127,7 @@ class BB {
         jb.add(bn, bo);
       }
       if (len <= 0) len = 1; ja.addProperty("animation_length", len); if (loop) ja.addProperty("loop", true); ja.add("bones", jb);
-      out.add("animation.apt_model." + id, ja); anims.add(new Anim(full.substring(full.lastIndexOf('.') + 1), id, loop, len, fx)); if (loop) poses.add(id, pose(id));
+      out.add("animation.apt_model." + id, ja); anims.add(new Anim(full.substring(full.lastIndexOf('.') + 1), id, loop, len, fx, snd)); if (loop) poses.add(id, pose(id));
     }
     if (!rootKeys.isEmpty()) warnings.add("In a real pack, movement on \"" + String.join("\", \"", rootKeys) + "\" only plays if it's renamed to root_part");
     JsonObject af = new JsonObject(); af.addProperty("format_version", "1.8.0"); af.add("animations", out);
@@ -165,6 +165,16 @@ class BB {
       all.add(new Tex("none", List.of(png(b, dir, "none_" + stamp + ".png")), 1, w, h, false, false));
     }
   }
+  /** Sound keys on the "effects" row of an animation. */
+  int sounds(JsonObject an, JsonObject ja) {
+    if (!an.has("keyframes")) return 0; JsonObject out = new JsonObject(); int n = 0;
+    for (JsonElement ke : an.getAsJsonArray("keyframes")) { JsonObject k = ke.getAsJsonObject(); if (!str(k, "channel", "").equals("sound") || !k.has("data_points")) continue;
+      for (JsonElement pe : k.getAsJsonArray("data_points")) { JsonObject p = pe.getAsJsonObject(); String ef = str(p, "effect", "").trim(), file = str(p, "file", "").trim(); net.minecraft.resources.ResourceLocation id = ef.isEmpty() ? null : Fx.id(ef.toLowerCase());
+        if (!Snd.has(id)) { id = null; try { if (!file.isEmpty() && Files.isRegularFile(Path.of(file))) id = Snd.load(Path.of(file)); else note("Sound \"" + ef + "\" wasn't found"); if (id != null) note("In a real pack, \"" + ef + "\" has to be listed in sounds.json"); } catch (Exception x) { note(String.valueOf(x.getMessage())); } }
+        if (id == null) continue; JsonObject o = new JsonObject(); o.addProperty("effect", id.toString()); String time = String.valueOf(k.get("time").getAsDouble()); if (!out.has(time)) out.add(time, new JsonArray()); out.getAsJsonArray(time).add(o); n++; } }
+    if (n > 0) ja.add("sound_effects", out); return n;
+  }
+  void note(String m) { if (!warnings.contains(m)) warnings.add(m); }
   /** Particle keys on the "effects" row of an animation. */
   int particles(JsonObject an, JsonObject ja, String anim) {
     if (!an.has("keyframes")) return 0; JsonObject out = new JsonObject(); int n = 0;
