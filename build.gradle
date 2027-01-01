@@ -47,4 +47,5 @@ game('mymodel', 8, ['-Dapt.show=true'])              // the model viewer
 game('mymodelTest', 4, ['-Dapt.files=files.txt'])    // hidden: opens every model in run/files.txt and takes pictures
 game('waterTest', 4, ['-Dapt.soak=true', '-Dapt.files=files.txt']) // hidden: leaves the first model in the water for a minute
 game('soundTest', 4, ['-Dapt.sounds=true', '-Dapt.files=files.txt']) // hidden and nearly silent: sounds and the layout
+game('cameraTest', 4, ['-Dapt.camera=true', '-Dapt.files=files.txt']) // hidden: looks at the model from every side
 game('panelTest', 4, ['-Dapt.panels=true', '-Dapt.files=files.txt']) // hidden: texture window, particles, glow

@@ -27,7 +27,8 @@ The first start downloads Java, Minecraft, Cobblemon and the other mods, so it t
 - **Particles**: search and play every particle in Cobblemon, or open your own `.particle.json` from Snowstorm (or drop it on the window). Choose which locator it plays at. It reloads when you save
 - **Sound**: search and play every sound in Cobblemon and Minecraft, or open your own `.ogg` (or drop it on the window). **With animation** plays it every time the animation starts
 - Particle and sound keys in your animations play by themselves
-- Drag to turn, mouse wheel to zoom, `H` hides all buttons (handy for recording)
+- **Camera**: drag to turn (all the way over the top and underneath), right-drag or Shift + drag to move, mouse wheel to zoom. **Angle** jumps between front, left, back, right, top and below. `R` or **Reset view** puts it back
+- `H` hides all buttons (handy for recording)
 
 The buttons pick a matching animation by name:
 

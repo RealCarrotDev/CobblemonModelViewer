@@ -30,7 +30,12 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 public class Mine extends Screen {
   static final Path PACK = Path.of("resourcepacks/AptModel").toAbsolutePath(), LAST = Path.of("last_model.txt").toAbsolutePath();
   final PokemonEntity e; Path file; long stamp; BB bb; String msg = ""; boolean bad, picking; int tex, anim = -1, since, n; boolean auto, dropOnce;
-  double orbit = -25, pitch = 6, zoom = 1;
+  static final double TURN = -25, TILT = 6; double orbit = TURN, pitch = TILT, zoom = 1;
+  // quick angles: name, turn, tilt
+  static final Object[][] ANGLES = {{"Front", 0.0, 4.0}, {"Left", 90.0, 4.0}, {"Back", 180.0, 4.0}, {"Right", 270.0, 4.0}, {"Top", 0.0, 89.0}, {"Below", 0.0, -60.0}}; int angle = -1; boolean resetShown;
+  void angle(int i) { angle = i; orbit = (double) ANGLES[i][1]; pitch = (double) ANGLES[i][2]; cam.center(); rebuildWidgets(); }
+  void resetView() { angle = -1; orbit = TURN; pitch = TILT; zoom = 1; cam.center(); rebuildWidgets(); }
+  boolean looked() { return orbit != TURN || pitch != TILT || zoom != 1 || cam.px != 0 || cam.py != 0 || cam.pz != 0; }
   Mine(PokemonEntity e) { super(Component.literal("Model viewer")); this.e = e; e.noCulling = true; }
 
   static final int BAR = 24, ROW = 12, LINE = 0xFF454B56, BOX = 0xE0191C22;
@@ -56,13 +61,17 @@ public class Mine extends Screen {
     // small settings above the bottom bar
     List<Object[]> q = new ArrayList<>(); q.add(new Object[]{"Size " + num(scale), (Runnable) () -> size(-0.05, 0), (Runnable) () -> size(0.05, 0)});
     if (sh()) q.add(new Object[]{"Hitbox width " + num(wide), (Runnable) () -> size(0, -0.05), (Runnable) () -> size(0, 0.05)}); if (place == 3) q.add(new Object[]{"Depth " + num(depth), (Runnable) () -> deep(-1), (Runnable) () -> deep(1)});
-    String[] wn = {"Player: still", "Player: walking", "Player: sneaking"}; if (sh()) q.add(new Object[]{wn[walkMode]}); int tot = 0; for (Object[] o : q) tot += font.width((String) o[0]) + 48; boolean one = tot <= fr - fl; int x = mid - (tot - 8) / 2, y = height - BAR - 20 - (one ? 0 : (q.size() - 1) * 19);
-    strip = null; for (Object[] o : q) { int w = font.width((String) o[0]); if (!one) x = mid - (w + 40) / 2; int[] bx = {x - 6, y - 3, x + w + 44, y + 19}; strip = strip == null ? bx : new int[]{Math.min(strip[0], bx[0]), Math.min(strip[1], bx[1]), Math.max(strip[2], bx[2]), Math.max(strip[3], bx[3])};
-      if (o.length == 1) add((String) o[0], () -> { walkMode = (walkMode + 1) % 3; rebuildWidgets(); }, x, y, w + 38); else { labs.add(new Lab((String) o[0], x, y + 4)); add("-", (Runnable) o[1], x + w + 4, y, 16); add("+", (Runnable) o[2], x + w + 22, y, 16); } if (one) x += w + 48; else y += 19; }
+    String[] wn = {"Player: still", "Player: walking", "Player: sneaking"}; if (sh()) q.add(new Object[]{wn[walkMode], (Runnable) () -> { walkMode = (walkMode + 1) % 3; rebuildWidgets(); }, null});
+    q.add(new Object[]{angle < 0 ? "Angle" : "Angle: " + ANGLES[angle][0], (Runnable) () -> angle((angle + 1) % ANGLES.length), "Front, left, back, right, top and below"}); resetShown = looked(); angleShown = angle; if (resetShown) q.add(new Object[]{"Reset view", (Runnable) this::resetView, "Or press R"}); 
+    // as many next to each other as fit, the rest on the next line
+    List<List<Object[]>> lines = new ArrayList<>(); int used = 0; for (Object[] o : q) { int w = wide(o) + 8; if (lines.isEmpty() || used + w > fr - fl - 8) { lines.add(new ArrayList<>()); used = 0; } lines.get(lines.size() - 1).add(o); used += w; }
+    strip = null; int y = height - BAR - 20 - (lines.size() - 1) * 19; for (var line : lines) { int tot = -8; for (Object[] o : line) tot += wide(o) + 8; int x = mid - tot / 2; int[] bx = {x - 6, y - 3, x + tot + 6, y + 19}; strip = strip == null ? bx : new int[]{Math.min(strip[0], bx[0]), strip[1], Math.max(strip[2], bx[2]), bx[3]};
+      for (Object[] o : line) { int w = font.width((String) o[0]); if (o[2] instanceof Runnable r2) { labs.add(new Lab((String) o[0], x, y + 4)); add("-", (Runnable) o[1], x + w + 4, y, 16); add("+", r2, x + w + 22, y, 16); } else add((String) o[0], (Runnable) o[1], x, y, w + 12, 16, null, (String) o[2]); x += wide(o) + 8; } y += 19; }
     panelButtons();
   }
+  int wide(Object[] o) { return font.width((String) o[0]) + (o[2] instanceof Runnable ? 38 : 12); }
   void deep(int d) { depth = Math.max(-2, Math.min(12, Math.round(depth * 10 + d) / 10.0)); rebuildWidgets(); }
-  @Override public boolean keyPressed(int k, int sc, int m) { if (k == 72 && !(getFocused() instanceof EditBox) && bb != null) { hidden = !hidden; if (hidden) seen("hide", 0); rebuildWidgets(); return true; } return super.keyPressed(k, sc, m); }
+  @Override public boolean keyPressed(int k, int sc, int m) { if (k == 72 && !(getFocused() instanceof EditBox) && bb != null) { hidden = !hidden; if (hidden) seen("hide", 0); rebuildWidgets(); return true; } if (k == 82 && !(getFocused() instanceof EditBox) && bb != null) { resetView(); return true; } return super.keyPressed(k, sc, m); }
   /** The window on the right: 0 = closed, 1 = texture, 2 = particles, 3 = sounds. */
   int panel, px, py, pw, ph, shown; boolean glow = true, night; double tz = 1, tx, ty;
   void panel(int p) { panel = panel == p ? 0 : p; if (panel == 1) show(tex); rebuildWidgets(); }
@@ -176,7 +185,7 @@ public class Mine extends Screen {
       for (var a : b.anims) if (BedrockAnimationRepository.INSTANCE.getAnimationOrNull("apt_model", "animation.apt_model." + a.id()) == null) b.warnings.add("The game could not read \"" + a.name() + "\"");
       bb = b; bad = false; msg = p.getFileName().toString(); try { Files.writeString(LAST, p.toString()); } catch (Exception x) {}
       texture(same && tex < b.textures.size() ? tex : 0); int k = 0; for (int i = 0; i < b.anims.size(); i++) { if (b.anims.get(i).name().equals(keep)) { k = i; break; } if (keep == null && b.anims.get(k).name().contains("idle") == false && b.anims.get(i).name().contains("idle")) k = i; }
-      if (!same) { zoom = 1; auto = false; place = 0; depth = 0.4; note = ""; seat(); } anim = -1; if (!b.anims.isEmpty()) play(k); else st().setPose("rest");
+      if (!same) { zoom = 1; cam.center(); auto = false; place = 0; depth = 0.4; note = ""; seat(); } anim = -1; if (!b.anims.isEmpty()) play(k); else st().setPose("rest");
       Test.L.info("MODEL {} cubes={} anims={} textures={} warnings={}", p.getFileName(), b.cubes, b.anims.size(), b.textures, b.warnings);
     } catch (Throwable x) { bad = true; msg = p.getFileName() + ": " + (x.getMessage() == null ? "could not be opened" : x.getMessage()); Test.L.warn("MODEL FAILED " + p, x); if (bb != null && !same) { bb = null; anim = -1; } tex = 0; seat(); }
     rebuildWidgets();
@@ -189,7 +198,7 @@ public class Mine extends Screen {
   /** 0 = on the ground, 1 = left shoulder, 2 = right shoulder (drawn by Cobblemon's own shoulder code on a test player). */
   int place, walkMode; RemotePlayer man;
   void put(int p) {
-    place = p; seat(); anim = -1; if (bb == null || bb.anims.isEmpty()) { rebuildWidgets(); return; }
+    if (p != place) cam.center(); place = p; seat(); anim = -1; if (bb == null || bb.anims.isEmpty()) { rebuildWidgets(); return; }
     // best match first; a name has to contain every word of a line, "!" means it must not
     String[][] want = {{"idle !water !surface !air", "idle"}, {"shoulder_left", "left_shoulder"}, {"shoulder_right", "right_shoulder"},
       {"surface idle !cry", "surface swim !cry", "surface !cry !recoil", "float", "water idle !under", "swim !under"}, {"under swim", "under", "water swim !surface", "swim !surface", "water !surface"}};
@@ -202,7 +211,9 @@ public class Mine extends Screen {
   String note = "";
   void seat() {
     var mc = Minecraft.getInstance();
-    if (man == null) { man = new RemotePlayer(mc.level, new GameProfile(UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5"), "Player")); man.setId(-777); mc.level.addEntity(man); man.noCulling = true; }
+    if (man == null) { man = new RemotePlayer(mc.level, new GameProfile(UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5"), "Player")) {
+        @Override protected void updateWalkAnimation(float moved) { super.updateWalkAnimation(walkMode == 1 ? 0.216f : 0); } // stands still, but the legs move like at normal walking speed
+      }; man.setId(-777); mc.level.addEntity(man); man.noCulling = true; }
     boolean hide = bb == null; pool(); double me = !sh() && !hide ? ground() : -120, him = !sh() || hide ? -120 : -60;
     e.moveTo(0.5, me, 0.5, 0, 0); e.setYBodyRot(0); e.setYHeadRot(0); man.moveTo(0.5, him, 0.5, 0, 0); man.setYBodyRot(0); man.setYHeadRot(0); man.yBodyRotO = man.yHeadRotO = 0;
     CompoundTag t = new CompoundTag(); if (sh() && !hide) { t.putString("id", "cobblemon:pokemon"); t.putUUID("shoulder_uuid", UUID.randomUUID()); t.putString("shoulder_species", "cobblemon:ditto"); t.putString("shoulder_form", "");
@@ -237,7 +248,7 @@ public class Mine extends Screen {
   @Override public void tick() {
     var pl = Minecraft.getInstance().player; if (pl == null) return;
     hold(e, !sh() && bb != null ? ground() : -120); if (man != null) hold(man, sh() && bb != null ? -60 : -120);
-    if (man != null && sh()) { man.setPose(walkMode == 2 ? Pose.CROUCHING : Pose.STANDING); man.walkAnimation.setSpeed(walkMode == 1 ? 0.9f : 0f); }
+    if (man != null && sh()) { man.setPose(walkMode == 2 ? Pose.CROUCHING : Pose.STANDING); }
     if (file != null && ++n % 20 == 0 && !Fx.busy) { long t = time(file); if (t != 0 && t != stamp) { stamp = t; open(file); } }
     if (bb != null && Fx.busy) return; if (bb != null) fxTick();
     if (bb != null && anim >= 0) { since++; var a = bb.anims.get(anim); int len = (int) Math.ceil(a.length() * 20);
@@ -246,17 +257,23 @@ public class Mine extends Screen {
       if (since >= 0 && !a.loop() && since % (len + 14) == 4) st().addFirstAnimation(new LinkedHashSet<>(List.of("q.bedrock_stateful('apt_model', '" + a.id() + "')")));
       if (auto && since > Math.max(80, (len + 14) * (a.loop() ? 1 : 2))) play((anim + 1) % bb.anims.size()); }
   }
+  float legs, back, swing, wide0; int steps; // for the test: do the player's legs jump back, or suddenly swing wider or narrower?
   double lo, hi; boolean died, hurt; int frames, moved; float seen; // for the test: does the animation move on every frame?
   final Cam cam = new Cam();
   void camera() {
     double h = bb == null ? 1 : Math.max(0.5, (bb.maxY - Math.min(0, bb.minY)) / 16), r = bb == null ? 0.5 : bb.rad / 16, td = (Math.max(h * 1.9, r * 1.7) / 0.536 + r) * zoom;
     if (sh()) { h = 2 + Math.max(0, h * scale - 0.5); td = (Math.max(h * 1.7, 2.2 + r * scale * 2) / 0.536 + 0.5) * zoom; } else { h *= scale; td = (Math.max(h * 1.9, r * scale * 1.7) / 0.536 + r * scale) * zoom; }
-    if (fr - fl < width * 0.6) td *= 1.12; cam.frame(0.5, (sh() ? -60 : ground()) + h * (sh() ? 0.5 : 0.42), Math.min(td, 60), orbit, pitch, (width / 2.0 - mid) / (width / 2.0) * 0.268 * width / height);
+    if (fr - fl < width * 0.6) td *= 1.12; far = Math.max(3, 1.2 * (h + r * scale)); cam.frame(0.5, (sh() ? -60 : ground()) + h * (sh() ? 0.5 : 0.42), Math.min(td, 60), orbit, pitch, (width / 2.0 - mid) / (width / 2.0) * 0.268 * width / height);
   }
-  @Override public boolean mouseDragged(double x, double y, int b, double dx, double dy) { if (super.mouseDragged(x, y, b, dx, dy)) return true; if (in(x, y)) { if (panel == 1) { tx += dx; ty += dy; } return true; } if (!hidden && bb != null && (x < 4 + lw || y < BAR || y > height - BAR)) return true; seen("turn", 0); orbit -= dx * 0.6; pitch = Math.max(1, Math.min(70, pitch + dy * 0.4)); return true; }
-  @Override public boolean mouseScrolled(double x, double y, double h, double v) { if (in(x, y)) { if (panel == 1) { double o = tz; tz = Math.max(1, Math.min(24, tz * (v > 0 ? 1.25 : 0.8))); if (tz == 1) tx = ty = 0; else { double cx = x - (px + 4 + (pw - 8) / 2.0), cy = y - (py + 26 + (ph - 52) / 2.0); tx = cx - (cx - tx) * tz / o; ty = cy - (cy - ty) * tz / o; } } else tops[panel] -= (int) Math.signum(v) * 3; return true; } if (!hidden && bb != null && x < 4 + lw) { listTop -= (int) Math.signum(v) * 2; return true; } zoom = Math.max(0.25, Math.min(2.5, zoom * (v > 0 ? 0.9 : 1.1))); return true; }
+  @Override public boolean mouseDragged(double x, double y, int b, double dx, double dy) { if (super.mouseDragged(x, y, b, dx, dy)) return true; if (in(x, y)) { if (panel == 1) { tx += dx; ty += dy; } return true; } if (!hidden && bb != null && (x < 4 + lw || y < BAR || y > height - BAR)) return true; seen("turn", 0); angle = -1;
+    if (b != 0 || hasShiftDown()) { double k = 0.536 * cam.d / height; cam.pan(-dx * k, dy * k, orbit, pitch, far); return true; }
+    orbit -= dx * 0.6; pitch = Math.max(-89, Math.min(89, pitch + dy * 0.4)); return true; }
+  @Override public boolean mouseReleased(double x, double y, int b) { boolean r = super.mouseReleased(x, y, b); if (bb != null && !hidden && !(getFocused() instanceof EditBox) && (looked() != resetShown || angle < 0 && angleShown >= 0)) rebuildWidgets(); return r; }
+  double far = 8; int angleShown = -1; // how far the view may be moved away from the model
+  @Override public boolean mouseScrolled(double x, double y, double h, double v) { if (in(x, y)) { if (panel == 1) { double o = tz; tz = Math.max(1, Math.min(24, tz * (v > 0 ? 1.25 : 0.8))); if (tz == 1) tx = ty = 0; else { double cx = x - (px + 4 + (pw - 8) / 2.0), cy = y - (py + 26 + (ph - 52) / 2.0); tx = cx - (cx - tx) * tz / o; ty = cy - (cy - ty) * tz / o; } } else tops[panel] -= (int) Math.signum(v) * 3; return true; } if (!hidden && bb != null && x < 4 + lw) { listTop -= (int) Math.signum(v) * 2; return true; } zoom = Math.max(0.06, Math.min(3, zoom * (v > 0 ? 0.9 : 1 / 0.9))); if (Math.abs(zoom - 1) < 0.01) zoom = 1; if (bb != null && !hidden && looked() != resetShown && !(getFocused() instanceof EditBox)) rebuildWidgets(); return true; }
   @Override public void renderBackground(GuiGraphics g, int x, int y, float d) {}
   @Override public void render(GuiGraphics g, int x, int y, float d) {
+    if (sh() && walkMode == 1) { float q = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), p = man.walkAnimation.position(q), w = man.walkAnimation.speed(q); if (legs != 0) { back = Math.max(back, legs - p); swing = Math.max(swing, Math.abs(w - wide0)); steps++; } legs = p; wide0 = w; }
     frames++; if (bb != null && st().getAnimationSeconds() != seen) { seen = st().getAnimationSeconds(); moved++; }
     if (bb != null && !sh()) { double off = e.getPosition(d).y - ground(); lo = Math.min(lo, off); hi = Math.max(hi, off); if (!e.isAlive()) died = true; if (e.hurtTime > 0) hurt = true; }
     camera(); if (hidden) { if (Util.getMillis() - hint.getOrDefault("hide", 0L) < 2500) tip(g, "Press H to bring the buttons back"); return; }
@@ -269,7 +286,7 @@ public class Mine extends Screen {
     super.render(g, x, y, d);
     List<String> w = new ArrayList<>(); if (bad) w.add(msg); if (!note.isEmpty()) w.add(note); w.addAll(bb.warnings); String k = w.toString(); if (!k.equals(noteKey)) { noteKey = k; noteAt = Util.getMillis(); }
     if (!w.isEmpty()) { String c = w.size() == 1 ? "1 note" : w.size() + " notes"; int cw = font.width(c) + 8; boolean over = x >= fl && x < fl + cw && y >= ly && y < ly + 13; if (bad || over || Util.getMillis() - noteAt < 10000) notes(g, w, bad ? 0xFF9090 : 0xFFD060, ly); else { g.fill(fl, ly, fl + cw, ly + 13, BOX); g.drawString(font, c, fl + 4, ly + 3, 0xFFD060, false); } }
-    else if (!hint.containsKey("turn")) tip(g, "Drag to turn, scroll to zoom, H hides the buttons");
+    else if (!hint.containsKey("turn")) { String h = "Drag to turn, right-drag to move, scroll to zoom, H hides the buttons"; tip(g, font.width(h) + 12 <= fr - fl ? h : "Right-drag to move"); }
   }
   /** Notes fold up into a small label after ten seconds. Point at it to read them again. */
   String noteKey = ""; long noteAt; final Map<String, Long> hint = new HashMap<>(); void seen(String s, long t) { hint.put(s, Util.getMillis()); }
@@ -306,6 +323,13 @@ public class Mine extends Screen {
       Test.on(() -> { for (var w : List.copyOf(v.children())) if (w instanceof Btn b && b.getMessage().getString().equals("On water")) { v.mouseClicked(b.getX() + 5, b.getY() + 5, 0); break; } }); Test.waitT(40); Test.L.info("CLICK view={} (want 3)", v.place); Test.on(() -> { v.mouseReleased(v.mid, 200, 0); v.mouseClicked(v.mid, 200, 0); v.mouseDragged(v.mid, 200, 0, 30, 0); v.mouseReleased(v.mid, 200, 0); v.mouseScrolled(20, v.animY() + 5, 0, -1); v.put(0); }); Test.L.info("DRAG orbit={} (want -43)", v.orbit);
       int ok = 0; List<String> fail = new ArrayList<>(); var ids = List.copyOf(Fx.all().keySet()); for (int i = 0; i < ids.size(); i += 12) { int k = i; Test.on(() -> { v.note = ""; v.fx(ids.get(k)); }); Test.waitT(1); if (v.note.isEmpty()) ok++; else fail.add(ids.get(i).toString()); } Test.L.info("BUILTIN played {} failed {}", ok, fail);
       Test.on(() -> { Fx.stop(); v.fx = null; v.panel(0); v.night = true; }); Test.cmd("time set 18000"); Test.waitT(60); Test.save(Test.shot(), "night"); Test.on(() -> v.put(1)); Test.waitT(30); Test.save(Test.shot(), "night_shoulder"); Test.L.info("FPS {}", Test.mc().getFps()); return; }
+    if (Boolean.getBoolean("apt.camera")) { // moves the camera like a person would
+      for (String f : Files.readAllLines(Path.of(auto))) if (!f.isBlank()) { Test.on(() -> m[0].onFilesDrop(List.of(Path.of(f)))); break; } Mine v = m[0]; Test.waitT(40); Test.save(Test.shot(), "cam_start");
+      for (int i = 0; i < ANGLES.length; i++) { int k = i; Test.on(() -> v.angle(k)); Test.waitT(12); Test.save(Test.shot(), "cam_" + ANGLES[i][0]); }
+      Test.on(v::resetView); Test.waitT(12); double x0 = v.cam.px; Test.on(() -> { v.mouseClicked(v.mid, 200, 1); for (int i = 0; i < 10; i++) v.mouseDragged(v.mid, 200, 1, 8, 4); v.mouseReleased(v.mid, 200, 1); }); Test.waitT(12); Test.save(Test.shot(), "cam_moved"); Test.L.info("MOVE {} -> {} {} {} turn={} tilt={} resetButton={} (want moved, -25, 6, true)", x0, v.cam.px, v.cam.py, v.cam.pz, v.orbit, v.pitch, v.resetShown);
+      Test.on(() -> { for (int i = 0; i < 14; i++) v.mouseScrolled(v.mid, 200, 0, 1); }); Test.waitT(20); Test.save(Test.shot(), "cam_close");
+      Test.on(() -> v.keyPressed(82, 0, 0)); Test.waitT(20); Test.L.info("RESET looked={} (want false)", v.looked()); Test.save(Test.shot(), "cam_reset");
+      Test.on(() -> v.put(1)); Test.waitT(20); Test.on(() -> v.angle(2)); Test.waitT(20); Test.save(Test.shot(), "cam_shoulder_back"); Test.on(() -> { v.angle(1); v.walkMode = 1; }); Test.waitT(20); Test.on(() -> { v.legs = v.back = v.swing = 0; v.steps = 0; }); Test.waitT(80); Test.L.info("WALK frames={} biggest jump back={} biggest jump in swing={} speed={} (want 0, 0)", v.steps, v.back, v.swing, v.man.walkAnimation.speed()); Test.save(Test.shot(), "cam_walk"); Test.on(() -> v.walkMode = 0); Test.on(() -> v.put(3)); Test.waitT(50); Test.on(() -> v.angle(5)); Test.waitT(20); Test.save(Test.shot(), "cam_water_below"); return; }
     if (Boolean.getBoolean("apt.sounds")) { // files.txt: a model with sound keys (one built in, one from a file), a sound file, a normal model
       List<Path> p = Files.readAllLines(Path.of(auto)).stream().filter(q -> !q.isBlank()).map(Path::of).toList(); var v = m[0]; Test.save(Test.shot(), "ui_empty"); Test.on(() -> v.onFilesDrop(List.of(Path.of("nothing.bbmodel")))); Test.waitT(5); Test.save(Test.shot(), "ui_bad");
       for (int i : new int[]{0, 2}) { Test.on(() -> v.onFilesDrop(List.of(p.get(i)))); Test.waitT(20); Test.save(Test.shot(), "ui_" + i); for (int q = 0; q < v.bb.anims.size(); q++) { var an = v.bb.anims.get(q); if (an.sounds() == 0) continue; int k = q; int was = Snd.played; Test.on(() -> v.play(k)); int most = 0; for (int z = 0; z < 50; z++) { Test.waitT(1); most = Math.max(most, Test.on(Snd::active)); } Test.L.info("TIMES {}", Snd.times); Snd.times.clear(); Test.L.info("SOUND KEYS {} keys={} started={} heard at once={}", an.name(), an.sounds(), Snd.played - was, most); } Test.L.info("NOTES {}", v.bb.warnings); }
