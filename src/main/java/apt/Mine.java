@@ -108,7 +108,7 @@ public class Mine extends Screen {
       ListTag a = new ListTag(); if (tex > 0) a.add(StringTag.valueOf("apt-tex-" + tex)); t.put("shoulder_aspects", a); t.putFloat("shoulder_scale", 1f); t.put("shoulder_item", new CompoundTag()); }
     ((PlayerInvoker) man).apt$left(place == 1 ? t : new CompoundTag()); ((PlayerInvoker) man).apt$right(place == 2 ? t : new CompoundTag()); wait = true; if (since > -6) since = -6;
   }
-  static void hold(net.minecraft.world.entity.Entity x, double y) { if (Math.abs(x.getY() - y) > 0.01 || Math.abs(x.getX() - 0.5) > 0.01) x.moveTo(0.5, y, 0.5, 0, 0); }
+  static void hold(net.minecraft.world.entity.Entity x, double y) { x.setDeltaMovement(0, 0, 0); x.setAirSupply(x.getMaxAirSupply()); if (Math.abs(x.getY() - y) > 0.01 || Math.abs(x.getX() - 0.5) > 0.01) x.moveTo(0.5, y, 0.5, 0, 0); }
   boolean sh() { return place == 1 || place == 2; }
   double depth = 0.4; int tankR, tankD; // tank in the world now: half width and depth in blocks, 0 = none
   double tall() { return bb == null ? 1 : Math.max(0.5, (bb.maxY - Math.min(0, bb.minY)) / 16) * scale; }
@@ -143,7 +143,7 @@ public class Mine extends Screen {
       if (since >= 0 && !a.loop() && since % (len + 14) == 4) st().addFirstAnimation(new LinkedHashSet<>(List.of("q.bedrock_stateful('apt_model', '" + a.id() + "')")));
       if (auto && since > Math.max(80, (len + 14) * (a.loop() ? 1 : 2))) play((anim + 1) % bb.anims.size()); }
   }
-  int frames, moved; float seen; // for the test: does the animation move on every frame?
+  double lo, hi; boolean died, hurt; int frames, moved; float seen; // for the test: does the animation move on every frame?
   final Cam cam = new Cam();
   void camera() {
     double h = bb == null ? 1 : Math.max(0.5, (bb.maxY - Math.min(0, bb.minY)) / 16), r = bb == null ? 0.5 : bb.rad / 16, td = (Math.max(h * 1.9, r * 1.7) / 0.536 + r) * zoom;
@@ -155,6 +155,7 @@ public class Mine extends Screen {
   @Override public void renderBackground(GuiGraphics g, int x, int y, float d) {}
   @Override public void render(GuiGraphics g, int x, int y, float d) {
     frames++; if (bb != null && st().getAnimationSeconds() != seen) { seen = st().getAnimationSeconds(); moved++; }
+    if (bb != null && !sh()) { double off = e.getPosition(d).y - ground(); lo = Math.min(lo, off); hi = Math.max(hi, off); if (!e.isAlive()) died = true; if (e.hurtTime > 0) hurt = true; }
     camera(); g.drawString(font, Cam.fps(), 8, 8, 0xC0C0C0);
     for (B b : bs) { String s = font.plainSubstrByWidth(b.s, 104); b.b.setMessage(Component.literal((b.k == anim && anim >= 0 || b.k == -2 && auto || b.k == -100 - place ? "\u00a7e" : "") + s)); }
     super.render(g, x, y, d);
@@ -167,13 +168,24 @@ public class Mine extends Screen {
   @Override public boolean shouldCloseOnEsc() { return false; }
   @Override public boolean isPauseScreen() { return false; }
 
+  /** A display-only copy the game's server doesn't know about, so water can't push it around and it can't drown or be hurt. */
+  @SuppressWarnings("unchecked") static PokemonEntity copy(PokemonEntity real) {
+    var level = Minecraft.getInstance().level; var c = new PokemonEntity(level, real.getPokemon(), (net.minecraft.world.entity.EntityType<? extends PokemonEntity>) real.getType());
+    var data = real.getEntityData().getNonDefaultValues(); if (data != null) c.getEntityData().assignValues(data);
+    c.setId(-778); c.setNoAi(true); c.setNoGravity(true); c.setInvulnerable(true); c.noPhysics = true; c.moveTo(0.5, -60, 0.5, 0, 0); level.addEntity(c); return c;
+  }
   static void start() throws Exception {
     Test.clear(); Test.cam(0.5, -59, 8); Test.cmd("fill -40 -61 -40 40 -61 40 minecraft:light_gray_concrete"); Test.cmd("fill -20 -60 -9 20 -45 -9 minecraft:air");
-    PokemonEntity e = Test.spawn(0.5, 0.5, 0, "ditto"); Mine[] m = {null};
+    PokemonEntity real = Test.spawn(0.5, 0.5, 0, "ditto"), e = Test.on(() -> copy(real)); Test.clear(); Mine[] m = {null};
     Test.on(() -> { m[0] = new Mine(e); m[0].size(0, 0); m[0].seat(); Test.mc().setScreen(m[0]); }); Test.L.info("VIEWER READY");
     String auto = System.getProperty("apt.files");
     if (auto == null) { String f = System.getenv("APT_MODEL"); if (f != null && !f.isBlank()) Test.on(() -> m[0].open(Path.of(f.replace("\"", "")))); while (true) Thread.sleep(1000); }
     Test.L.info("file dialog library {}", TinyFileDialogs.tinyfd_version);
+    if (Boolean.getBoolean("apt.soak")) { // stays in the water for a long time: does it live, and does it hold still?
+      Path p = Path.of(Files.readAllLines(Path.of(auto)).get(0)); Test.on(() -> m[0].open(p));
+      for (int q : new int[]{3, 4}) { Test.on(() -> m[0].put(q)); Test.waitT(40); Test.on(() -> { m[0].lo = m[0].hi = 0; m[0].died = m[0].hurt = false; }); Test.save(Test.shot(), "soak" + q + "_start"); Test.waitT(q == 3 ? 300 : 900); Test.save(Test.shot(), "soak" + q + "_end");
+        Test.L.info("SOAK {} moved by itself {} to {} blocks, died={} hurt={} air={} onServer={}", q == 3 ? "surface" : "underwater", m[0].lo, m[0].hi, m[0].died, m[0].hurt, m[0].e.getAirSupply(), Test.mc().level.getEntity(m[0].e.getId()) != null); }
+      return; }
     for (String f : Files.readAllLines(Path.of(auto))) { if (f.isBlank()) continue; Path p = Path.of(f); Test.on(() -> m[0].onFilesDrop(List.of(p))); Test.waitT(24); String nm = p.getFileName().toString().replace(".bbmodel", "");
       Test.save(Test.shot(), "m_" + nm + "_0"); BB b = m[0].bb; if (b == null) continue;
       for (int i = 0; i < b.anims.size(); i++) { int k = i; Test.on(() -> m[0].play(k)); Test.waitT(5); if (Set.of("physical", "battle_idle", "ground_walk").contains(b.anims.get(i).name())) { Test.waitT(14); Test.save(Test.shot(), "m_" + nm + "_" + b.anims.get(i).name()); } }
