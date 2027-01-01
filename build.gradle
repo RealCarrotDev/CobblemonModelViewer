@@ -1,0 +1,46 @@
+plugins { id 'fabric-loom' version '1.14.10' }
+version = '1'
+base { archivesName = 'cobblemon-model-viewer' }
+repositories {
+  mavenCentral()
+  exclusiveContent {
+    forRepository { maven { url 'https://api.modrinth.com/maven' } }
+    filter { includeGroup 'maven.modrinth' }
+  }
+}
+configurations { gameMods { transitive = false } }
+dependencies {
+  minecraft 'com.mojang:minecraft:1.21.1'
+  mappings loom.officialMojangMappings()
+  modImplementation 'net.fabricmc:fabric-loader:0.20.1'
+  modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
+  modCompileOnly 'maven.modrinth:MdwFAVRL:PdOzYHKU'        // Cobblemon 1.8.4 for Fabric
+  compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.5.0'
+  // the mods the game is started with, straight from Modrinth
+  gameMods 'maven.modrinth:MdwFAVRL:PdOzYHKU'              // Cobblemon 1.8.4
+  gameMods 'maven.modrinth:P7dR8mSH:xAFIszFy'              // Fabric API 0.116.19
+  gameMods 'maven.modrinth:Ha28R6CL:5gm6MHc3'              // Fabric Language Kotlin 1.14.4
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+
+// Starts the real game (not a developer one), so models look exactly like they do for players
+def game = { String name, int threads, List<String> args ->
+  tasks.register(name, net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from(configurations.gameMods)
+    mods.from(fileTree('libs') { include '*.jar' })        // extra mods you want in the game
+    jvmArgs.addAll('-Xmx4G', "-XX:ActiveProcessorCount=$threads".toString(), '-Djava.awt.headless=true')
+    jvmArgs.addAll(args)
+    programArgs.addAll('--width', '1600', '--height', '900', '--username', 'Tester')
+    runDir = file('run')
+    def root = projectDir
+    doFirst {
+      def pack = new File(root, 'run/resourcepacks/AptModel')
+      new File(pack, 'assets/cobblemon/textures').mkdirs()
+      new File(pack, 'pack.mcmeta').text = '{"pack":{"pack_format":34,"description":"The model you opened in the viewer"}}'
+      def opt = new File(root, 'run/options.txt')
+      if (!opt.exists()) opt.text = new File(root, 'options-default.txt').text
+    }
+  }
+}
+game('mymodel', 8, ['-Dapt.show=true'])              // the model viewer
+game('mymodelTest', 4, ['-Dapt.files=files.txt'])    // hidden: opens every model in run/files.txt and takes pictures

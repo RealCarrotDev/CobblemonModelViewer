@@ -1,0 +1,7 @@
+# game files, downloads and other people's mods stay out
+run/
+libs/
+.gradle/
+build/
+nohup.out
+*.log

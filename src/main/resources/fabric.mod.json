@@ -1,0 +1,2 @@
+{"schemaVersion":1,"id":"apt","version":"1","name":"Animation test","environment":"client",
+"entrypoints":{"client":["apt.Test"]},"mixins":["apt.mixins.json"],"depends":{"cobblemon":"*"}}
