@@ -55,3 +55,9 @@ The buttons pick a matching animation by name:
 - `src/main/java/apt/Test.java`: starts the test world and opens the viewer
 
 No game files, mods or models are included in this repository.
+
+## Requests and license
+
+Want something added or changed, or found a bug? [Open a request](https://github.com/RealCarrotDev/CobblemonModelViewer/issues/new).
+
+You can use the viewer for free, but please don't change it or upload it anywhere else. See [LICENSE](LICENSE).

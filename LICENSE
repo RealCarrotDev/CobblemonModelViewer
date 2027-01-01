@@ -1,0 +1,27 @@
+Cobblemon Model Viewer
+Copyright (c) 2027 RealCarrotDev. All rights reserved.
+
+You may:
+- download and use the viewer for free
+- keep copies for yourself
+- make and share pictures and videos with it
+- share the link to https://github.com/RealCarrotDev/CobblemonModelViewer
+
+You may not, without written permission from RealCarrotDev:
+- change the viewer or make your own version of it
+- upload it somewhere else or give out copies of it, changed or unchanged
+- sell it, or say that you made it
+
+Want something added or fixed? Open a request here:
+https://github.com/RealCarrotDev/CobblemonModelViewer/issues
+
+Models, textures, animations, particles and sounds that you open in the
+viewer stay yours.
+
+Minecraft, Fabric, Cobblemon and the other things the viewer downloads are not
+part of it. They belong to their owners and have their own licenses. The Gradle
+files (gradlew, gradlew.bat and the gradle folder) are under the Apache
+License 2.0.
+
+The viewer comes as it is, without any warranty. RealCarrotDev is not
+responsible for any damage from using it.
