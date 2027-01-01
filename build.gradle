@@ -31,6 +31,7 @@ def game = { String name, int threads, List<String> args ->
     jvmArgs.addAll('-Xmx4G', "-XX:ActiveProcessorCount=$threads".toString(), '-Djava.awt.headless=true')
     jvmArgs.addAll(args)
     programArgs.addAll('--width', '1600', '--height', '900', '--username', 'Tester')
+    outputs.upToDateWhen { false }                         // always start, even when nothing changed since last time
     runDir = file('run')
     def root = projectDir
     doFirst {
